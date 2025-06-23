@@ -9,11 +9,9 @@ struct Calculator {
     stack: calculator::stack::Stack,
     register: calculator::register::Register,
     x: BigDecimal,
-    exponent: BigDecimal,
     input: String,
     input_decimal: bool,
     input_mode: bool,
-    eex: bool,
     display_decimal: bool,
     display_formatter: calculator::display::DisplayFormatter,
 }
@@ -24,11 +22,9 @@ impl Default for Calculator {
             stack: calculator::stack::Stack::default(),
             register: calculator::register::Register::default(),
             x: BigDecimal::default(),
-            exponent: BigDecimal::default(),
             input: String::default(),
             input_decimal: false,
             input_mode: true,
-            eex: true,
             display_decimal: false,
             display_formatter: calculator::display::DisplayFormatter::new(
                 calculator::display::DisplayMode::Fix(16)
@@ -171,9 +167,7 @@ impl Calculator {
     }
 
     fn exponentialize(&mut self) {
-        if !self.eex {
-            // TODO: Remember Exponent
-        }
+        // TODO: Remember Exponent
     }
 
     fn change_sign(&mut self) {
