@@ -1,0 +1,8 @@
+[package]
+name = "rpn_calc"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bigdecimal = "0.4.8"
+eframe = "0.31.1"
