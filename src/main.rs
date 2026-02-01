@@ -10,9 +10,7 @@ struct Calculator {
     register: calculator::register::Register,
     x: BigDecimal,
     input: String,
-    input_decimal: bool,
-    input_mode: bool,
-    display_decimal: bool,
+    display_mode: i8,
     display_formatter: calculator::display::DisplayFormatter,
 }
 
@@ -23,9 +21,7 @@ impl Default for Calculator {
             register: calculator::register::Register::default(),
             x: BigDecimal::default(),
             input: String::default(),
-            input_decimal: false,
-            input_mode: true,
-            display_decimal: false,
+            display_mode: 0,
             display_formatter: calculator::display::DisplayFormatter::new(
                 calculator::display::DisplayMode::Fix(16)
             ),
@@ -50,6 +46,7 @@ impl eframe::App for Calculator {
                             ui.label(format!("T: {}", self.display_formatter.format(&self.stack.t)));
                             ui.label(format!("Z: {}", self.display_formatter.format(&self.stack.z)));
                             ui.label(format!("Y: {}", self.display_formatter.format(&self.stack.y)));
+                            ui.label(format!("X: {}", self.display_formatter.format(&self.x)));
                         });
                     });
 
@@ -57,7 +54,13 @@ impl eframe::App for Calculator {
                 ui.separator();
             });
             
-            ui.label(RichText::new(format!("▶ {}", self.display_formatter.format(&self.x))).size(30.0));
+            if self.display_mode == 0 {
+                ui.label(RichText::new(format!("▶ {}", self.input)).size(30.0));
+            } else if self.display_mode == -1 {
+                ui.label(RichText::new(format!("{}", self.input)).size(30.0));
+            } else {
+                ui.label(RichText::new(format!("{}", self.display_formatter.format(&self.x))).size(30.0));
+            }
 
             ui.vertical_centered(|ui| {
                 ui.add_space(10.0);
@@ -108,6 +111,10 @@ impl Calculator {
             "9" => self.input_number(9),
             "." => self.input_dot(),
             "π" => self.input_pi(),
+            "+" => self.add(),
+            "-" => self.subtract(),
+            "×" => self.multiply(),
+            "÷" => self.divide(),
             "◀" => self.backspace(),
             "ENTER" => self.enter(),
             "CHS" => self.change_sign(),
@@ -119,89 +126,131 @@ impl Calculator {
     }
 
     fn input_number(&mut self, num: u8) {
-        // if !self.input_mode {
-        //     self.stack.push(self.x.clone());
-        //     self.reset_input();
-        // }
-        // if self.input_decimal && !self.display_decimal {
-        //     self.display_decimal = true;
-        //     if self.input.len() == 0 {
-        //         self.input += "0";
-        //     }
-        //     self.input += ".";
-        // }
-        // if !(self.input.len() == 0 && num == 0) {
-        //     self.input += format!("{}", num).as_str()
-        // }
-        // self.update_x();
+        if !(self.display_mode == 0) {
+            self.reset_input();
+        }
+        self.input.push_str(&(num.to_string()));
+        self.validate_input();
     }
 
     fn input_dot(&mut self) {
-        // self.input_decimal = true
+        if !(self.display_mode == 0) {
+            self.reset_input();
+        }
+        self.input.push_str(".");
+        self.validate_input();
     }
 
     fn input_pi(&mut self) {
-        // self.input_mode = false;
-        // self.x = BigDecimal::from_f64(3.1415926).unwrap();
+        self.flush_input();
+        self.stack.push(self.x.clone());
+        self.x = BigDecimal::from_f64(3.1415926).unwrap();
+    }
+
+    fn add(&mut self) {
+        self.flush_input();
+        self.x = self.stack.pop() + self.x.clone();
+    }
+
+    fn subtract(&mut self) {
+        self.flush_input();
+        self.x = self.stack.pop() - self.x.clone();
+    }
+
+    fn multiply(&mut self) {
+        self.flush_input();
+        self.x = self.stack.pop() * self.x.clone();
+    }
+
+    fn divide(&mut self) {
+        self.flush_input();
+        self.display_mode = 1;
+        self.x = self.stack.pop() / self.x.clone();
     }
 
     fn backspace(&mut self) {
-        // if self.input_mode {
-        //     self.input.pop();
-        //     if self.input.len() > 0 && self.input.chars().last().unwrap_or_default() == '.' {
-        //         self.input.pop();
-        //         self.display_decimal = false;
-        //         self.input_decimal = false
-        //     }
-        // } else {
-        //     self.reset_input();
-        // }
-        // self.update_x();
+        if self.display_mode == 0 {
+            self.input.pop();
+        } else {
+            self.reset_input();
+        }
     }
 
     fn enter(&mut self) {
-        // TODO: Deal with Exponent
-        // self.stack.push(self.x.clone());
-        // self.reset_input();
-        // self.update_x();
+        if self.display_mode == 0 {
+            self.flush_input();
+            self.reset_input();
+        } else {
+            self.stack.push(self.x.clone());
+        }
     }
 
     fn exponentialize(&mut self) {
-        // TODO: Remember Exponent
+        if !self.input.contains('E') {
+            self.input.push_str("E");
+            self.validate_input();
+        }
     }
 
     fn change_sign(&mut self) {
-        // if self.input_mode {
-        //     if self.input.contains('-') {
-        //         self.input = self.input.replace('-', "");
-        //     } else {
-        //         self.input.insert(0, '-');
-        //     }
-        //     self.update_x();
-        // } else {
-        //     self.x = self.x.clone() * -1;
-        // }
+        if self.display_mode == 0 {
+            if self.input.contains('E') {
+                if self.input.contains('-') {
+                    self.input = self.input.replace("E-", "E");
+                } else {
+                    self.input = self.input.replace("E", "E-");
+                }
+            } else {
+                if self.input.contains('-') {
+                    self.input = self.input.replace('-', "");
+                } else {
+                    self.input.insert(0, '-');
+                }
+            }
+            self.validate_input();
+        } else if self.display_mode == 1 {
+            self.x = self.x.clone() * -1;
+        }
+    }
+
+    fn flush_input(&mut self) {
+        self.stack.push(self.x.clone());
+        if self.display_mode == 0 {
+            if self.input.len() == 0 {
+                self.display_mode = 1;
+                self.x = BigDecimal::default()
+            } else {
+                match BigDecimal::from_str(&self.input) {
+                    Ok(number) => {
+                        self.display_mode = 1;
+                        self.x = number
+                    },
+                    Err(error) => {
+                        self.display_mode = -1;
+                        self.input = error.to_string()
+                    }
+                }
+            }
+        }
     }
 
     fn reset(&mut self) {
-        // self.reset_input();
-        // self.x = BigDecimal::default();
-        // self.stack.reset();
-        // self.register.clear();
+        self.reset_input();
+        self.x = BigDecimal::default();
+        self.stack.reset();
+        self.register.clear();
     }
 
-    fn update_x(&mut self) {
-        self.x = BigDecimal::from_str(&self.input).unwrap_or_default();
-        if self.x == BigDecimal::default() {
-            self.input = "0".to_string();
+    fn validate_input(&mut self) {
+        if (self.input.contains('-') && self.input.len() > 17) ||
+            (!self.input.contains('-') && self.input.len() > 16) {
+            self.input.pop().unwrap();
         }
     }
 
     fn reset_input(&mut self) {
         self.input = String::default();
-        self.input_decimal = false;
-        self.input_mode = true;
-        self.display_decimal = false;
+        self.display_mode = 0;
     }
     
     fn button_color(label: &str) -> egui::Color32 {
@@ -223,7 +272,7 @@ fn main() {
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder {
             resizable: Some(false),
-            inner_size: Some(Vec2 { x: 620.0, y: 750.0 }),
+            inner_size: Some(Vec2 { x: 620.0, y: 780.0 }),
             ..Default::default()
         },
         ..Default::default()
